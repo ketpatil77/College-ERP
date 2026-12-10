@@ -5,12 +5,12 @@ from django.core.files.storage import FileSystemStorage
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import (HttpResponseRedirect, get_object_or_404,redirect, render)
 from django.urls import reverse
+from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 
 from .forms import *
 from .models import *
 from . import forms, models
-from datetime import date
 
 def staff_home(request):
     staff = get_object_or_404(Staff, admin=request.user)
@@ -338,20 +338,26 @@ def issue_book(request):
     return render(request, "staff_template/issue_book.html", {'form':form})
 
 def view_issued_book(request):
-    issuedBooks = IssuedBook.objects.all()
+    loans = list(IssuedBook.objects.order_by('-issued_date', '-pk'))
+    loan_isbns = {
+        loan.isbn: int(loan.isbn)
+        for loan in loans
+        if loan.isbn.isascii() and loan.isbn.isdecimal()
+    }
+    catalog = Book.objects.filter(isbn__in=set(loan_isbns.values())).order_by('pk')
+    book_names = {}
+    for isbn, name in catalog.values_list('isbn', 'name'):
+        book_names.setdefault(isbn, name)
+
+    today = timezone.localdate()
     details = []
-    for i in issuedBooks:
-        days = (date.today()-i.issued_date)
-        d=days.days
-        fine=0
-        if d>14:
-            day=d-14
-            fine=day*5
-        books = list(models.Book.objects.filter(isbn=i.isbn))
-        # students = list(models.Student.objects.filter(admin=i.admin))
-        i=0
-        for l in books:
-            t=(books[i].name,books[i].isbn,issuedBooks[0].issued_date,issuedBooks[0].expiry_date,fine)
-            i=i+1
-            details.append(t)
-    return render(request, "staff_template/view_issued_book.html", {'issuedBooks':issuedBooks, 'details':details})
+    for loan in loans:
+        overdue_days = max((today - loan.expiry_date).days, 0)
+        details.append({
+            'book_name': book_names.get(loan_isbns.get(loan.isbn), 'Catalog entry unavailable'),
+            'isbn': loan.isbn,
+            'issued_date': loan.issued_date,
+            'expiry_date': loan.expiry_date,
+            'fine': overdue_days * 5,
+        })
+    return render(request, 'staff_template/view_issued_book.html', {'details': details})
