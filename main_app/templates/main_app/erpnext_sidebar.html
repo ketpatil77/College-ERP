@@ -272,6 +272,14 @@
             </a>
         </div>
 
+        <div class="nav-item">
+            {% url 'view_issued_book' as view_issued_book %}
+            <a href="{{ view_issued_book }}" class="nav-link {% if view_issued_book == request.path %}active{% endif %}">
+                <i class="nav-icon fas fa-book-reader"></i>
+                <span class="nav-text">Issued Books</span>
+            </a>
+        </div>
+
         <h6 class="nav-section-title">Communication</h6>
         
         <div class="nav-item">
