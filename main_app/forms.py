@@ -105,15 +105,20 @@ class SubjectForm(FormSettings):
 
 
 class SessionForm(FormSettings):
-    def __init__(self, *args, **kwargs):
-        super(SessionForm, self).__init__(*args, **kwargs)
+    def clean(self):
+        cleaned_data = super().clean()
+        start = cleaned_data.get('start_year')
+        end = cleaned_data.get('end_year')
+        if start is not None and end is not None and end < start:
+            self.add_error('end_year', 'End date must be on or after the start date.')
+        return cleaned_data
 
     class Meta:
         model = Session
         fields = '__all__'
         widgets = {
-            'start_year': DateInput(attrs={'type': 'date'}),
-            'end_year': DateInput(attrs={'type': 'date'}),
+            'start_year': DateInput(format='%Y-%m-%d', attrs={'type': 'date'}),
+            'end_year': DateInput(format='%Y-%m-%d', attrs={'type': 'date'}),
         }
 
 
